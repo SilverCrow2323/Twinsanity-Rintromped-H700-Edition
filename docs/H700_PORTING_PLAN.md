@@ -112,3 +112,9 @@ Do not call the H700 port playable, stable or release-ready on the strength of a
 
 - Workflow evidence: https://github.com/SilverCrow2323/Twinsanity-Rintromped-H700-Edition/actions/runs/46180310804.
 - Linux AppImage and Windows x64 launcher jobs passed; the macOS arm64 job was cancelled and is not a pass. No RG35XX H700 hardware evidence is attached to this run. Preserve the separate software, packaging and physical-device acceptance gates.
+
+## Evening validation — 2026-11-28
+
+- Linux AppImage and Windows x64 checks passed on the updated project branch.
+- The macOS arm64 launcher job was retried as attempt 2 and cancelled again; no macOS pass is claimed.
+- The physical RG35XX H700 gate remains open for installation, launch, controller mapping, rendering and performance evidence.
