@@ -101,3 +101,9 @@ Record the device model, firmware version, package checksum and build commit for
 ## Release rule
 
 Do not call the H700 port playable, stable or release-ready on the strength of a successful compile alone. The release note must identify the tested device and firmware and list the completed hardware gates.
+
+## Evening automated evidence — 2026-11-28
+
+- [Windows x64 workflow #46125020657](https://github.com/SilverCrow2323/Twinsanity-Rintromped-H700-Edition/actions/runs/46125020657) passed: pinned clang-cl/vcpkg toolchain, configure/build, software-rendered unit tests, asset scan and staged release archive scan.
+- [Wiki documentation workflow #46125020624](https://github.com/SilverCrow2323/Twinsanity-Rintromped-H700-Edition/actions/runs/46125020624) passed: page/link validation and publisher shell syntax.
+- The launcher workflow #46125020622 was cancelled; do not treat it as passed. No physical H700 boot, controls, disc I/O, audio, saves, sustained gameplay or thermal validation is claimed.
