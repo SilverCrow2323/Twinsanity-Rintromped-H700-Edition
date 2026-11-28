@@ -107,3 +107,8 @@ Do not call the H700 port playable, stable or release-ready on the strength of a
 - [Windows x64 workflow #46125020657](https://github.com/SilverCrow2323/Twinsanity-Rintromped-H700-Edition/actions/runs/46125020657) passed: pinned clang-cl/vcpkg toolchain, configure/build, software-rendered unit tests, asset scan and staged release archive scan.
 - [Wiki documentation workflow #46125020624](https://github.com/SilverCrow2323/Twinsanity-Rintromped-H700-Edition/actions/runs/46125020624) passed: page/link validation and publisher shell syntax.
 - The launcher workflow #46125020622 was cancelled; do not treat it as passed. No physical H700 boot, controls, disc I/O, audio, saves, sustained gameplay or thermal validation is claimed.
+
+## Release readiness verification — 2026-11-28
+
+- Workflow evidence: https://github.com/SilverCrow2323/Twinsanity-Rintromped-H700-Edition/actions/runs/46180310804.
+- Linux AppImage and Windows x64 launcher jobs passed; the macOS arm64 job was cancelled and is not a pass. No RG35XX H700 hardware evidence is attached to this run. Preserve the separate software, packaging and physical-device acceptance gates.
