@@ -18,8 +18,8 @@ class AssetScanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "probe.bin"
             mips = bytearray(64)
-            mips[:4] = b"\\x7fELF"
-            mips[4:6] = b"\\x01\\x01"
+            mips[:4] = b"\x7fELF"
+            mips[4:6] = b"\x01\x01"
             mips[18:20] = (8).to_bytes(2, "little")
             path.write_bytes(mips)
             self.assertEqual(ASSET_SCAN.magic_of(str(path)), "ELF/IRX executable")
