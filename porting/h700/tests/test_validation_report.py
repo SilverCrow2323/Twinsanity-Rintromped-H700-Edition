@@ -44,8 +44,18 @@ class ValidationReportTests(unittest.TestCase):
             for path in FIXTURES.iterdir():
                 if path.name != "egl-gles-report.txt": (root/path.name).write_bytes(path.read_bytes())
             (root/"egl-gles-report.txt").symlink_to(FIXTURES/"egl-gles-report.txt")
-            with self.assertRaisesRegex(ReportError,"unsafe evidence file"):
+            with self.assertRaisesRegex(ReportError,"symbolic link"):
                 verify_report(report,root)
+
+
+    def test_rejects_symlinked_evidence_file_during_inspection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for path in FIXTURES.iterdir():
+                if path.name != "egl-gles-report.txt": (root/path.name).write_bytes(path.read_bytes())
+            (root/"egl-gles-report.txt").symlink_to(FIXTURES/"egl-gles-report.txt")
+            with self.assertRaisesRegex(ReportError,"symbolic link"):
+                inspect_evidence(root)
 
 
     def test_rejects_symlinked_evidence_directory(self):
