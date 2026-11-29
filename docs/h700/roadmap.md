@@ -113,3 +113,10 @@ The final stable-release gate still includes repeatable cold boot, correct rende
 A playable H700 release must repeatedly boot the user's own game image, render representative scenes correctly, accept controls, play audio, stream disc data, save/load, exit cleanly and sustain an agreed performance/thermal target. Every claim must be backed by physical-device evidence.
 
 [Back to the H700 hub](README.md) · [Graphics port](graphics-port.md) · [Build guide](building.md)
+
+## Evidence verifier and complete H700 CI candidate — 2026-11-29
+
+- [x] Verify the offline evidence bundle against file sizes and SHA-256 fingerprints; reject missing, modified, symlinked and unexpected evidence paths, including symlinked package parents.
+- [x] Complete host checks, ARM64 GLES renderer/SDL cross-compilation, Mesa production-shader smoke, AArch64 package build, full NativeEE/game runner link and full muOS muxapp assembly.
+- Evidence: [H700 workflow run #46280190221](https://github.com/SilverCrow2323/Twinsanity-Rintromped-H700-Edition/actions/runs/46280190221) passed all six jobs.
+- This is reproducible host/CI evidence. It does not replace a fresh physical H700 installation, game boot, sustained gameplay, audio/input, memory-pressure or thermal test.
