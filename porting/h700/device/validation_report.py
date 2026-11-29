@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a reproducible, hash-linked H700 device validation report from probe logs."""
 from __future__ import annotations
-import argparse, datetime as dt, hashlib, json, re, sys
+import argparse, datetime as dt, hashlib, json, os, re, sys
 from pathlib import Path
 REQUIRED = {
     "system": ("muos-device-report.txt", "System inventory complete."),
@@ -9,15 +9,26 @@ REQUIRED = {
     "sdl": ("sdl-window-report.txt", "Twinsanity Rintromped - H700 SDL/GLES window probe"),
 }
 class ReportError(ValueError): pass
+
+def reject_symlink_components(path: Path) -> Path:
+    """Return an absolute path only when no existing component is a symlink."""
+    absolute = Path(os.path.abspath(os.fspath(path)))
+    current = Path(absolute.anchor)
+    for component in absolute.parts[1:]:
+        current = current / component
+        if current.is_symlink():
+            raise ReportError(f"Path contains a symbolic link: {current}")
+    return absolute
 def sha256(path: Path) -> str:
     digest=hashlib.sha256()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024*1024), b""): digest.update(chunk)
     return digest.hexdigest()
 def inspect_evidence(folder: Path) -> dict:
+    folder = reject_symlink_components(folder)
     evidence={}; content={}
     for key,(filename,marker) in REQUIRED.items():
-        path=folder/filename
+        path=reject_symlink_components(folder/filename)
         if not path.is_file(): raise ReportError(f"Missing evidence file: {filename}")
         raw=path.read_bytes(); text=raw.decode("utf-8",errors="replace")
         if marker not in text: raise ReportError(f"{filename} does not contain its expected probe marker")
@@ -48,12 +59,14 @@ def build_report(evidence_dir:Path,device:str,firmware:str,build_commit:str,pack
       "device":{"model":device.strip(),"firmware":firmware.strip()},"build":{"commit":build_commit.lower()},
       "evidence":inspect_evidence(evidence_dir)}
     if package is not None:
+        package = reject_symlink_components(package)
         if not package.is_file(): raise ReportError(f"Package does not exist: {package}")
         report["package"]={"file":package.name,"bytes":package.stat().st_size,"sha256":sha256(package)}
     return report
 
 def verify_report(report: dict, evidence_dir: Path, package: Path | None = None) -> None:
     """Verify every evidence file against the report's size and SHA-256 fingerprints."""
+    evidence_dir = reject_symlink_components(evidence_dir)
     if not isinstance(report, dict) or report.get("schema_version") != 1:
         raise ReportError("Unsupported validation report schema")
     evidence = report.get("evidence")
@@ -64,8 +77,8 @@ def verify_report(report: dict, evidence_dir: Path, package: Path | None = None)
         record = files.get(key)
         if not isinstance(record, dict) or record.get("file") != expected_name:
             raise ReportError(f"Invalid evidence record: {key}")
-        path = evidence_dir / expected_name
-        if path.is_symlink() or not path.is_file():
+        path = reject_symlink_components(evidence_dir / expected_name)
+        if not path.is_file():
             raise ReportError(f"Missing or unsafe evidence file: {expected_name}")
         if path.stat().st_size != record.get("bytes") or sha256(path) != record.get("sha256"):
             raise ReportError(f"Evidence fingerprint mismatch: {expected_name}")
@@ -73,7 +86,8 @@ def verify_report(report: dict, evidence_dir: Path, package: Path | None = None)
     if package_record is not None:
         if package is None:
             raise ReportError("Report includes a package fingerprint; provide --package to verify it")
-        if package.is_symlink() or not package.is_file():
+        package = reject_symlink_components(package)
+        if not package.is_file():
             raise ReportError("Package path is missing or unsafe")
         if (package.name != package_record.get("file") or
                 package.stat().st_size != package_record.get("bytes") or
