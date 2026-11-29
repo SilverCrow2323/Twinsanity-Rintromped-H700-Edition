@@ -32,3 +32,8 @@ python3 porting/h700/device/verify_report.py ./h700-validation-report.json \
 ```
 
 If the report includes a diagnostic package fingerprint, also pass the same package with `--package ./Twinsanity-Rintromped-H700-Preflight.muxapp`. Verification rejects missing files, symlinks, size mismatches and SHA-256 mismatches. It confirms evidence integrity, not hardware performance or gameplay.
+
+
+## Path trust-boundary hardening — 2026-11-29
+
+The report builder and verifier reject symbolic links in every existing component of the evidence-directory, evidence-file and optional package paths. This prevents a bundle from silently reading a file through a symlinked parent; host regression tests cover both directory and package-parent redirection. These tests validate evidence provenance only and do not claim new physical-device results.
