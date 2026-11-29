@@ -47,6 +47,31 @@ class ValidationReportTests(unittest.TestCase):
             with self.assertRaisesRegex(ReportError,"unsafe evidence file"):
                 verify_report(report,root)
 
+
+    def test_rejects_symlinked_evidence_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            alias = Path(tmp) / "evidence"
+            try:
+                alias.symlink_to(FIXTURES, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are unavailable on this platform")
+            with self.assertRaisesRegex(ReportError, "symbolic link"):
+                inspect_evidence(alias)
+
+    def test_rejects_package_reached_through_symlinked_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real"
+            real.mkdir()
+            package = real / "diagnostic.muxapp"
+            package.write_bytes(b"diagnostic")
+            alias = Path(tmp) / "alias"
+            try:
+                alias.symlink_to(real, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are unavailable on this platform")
+            with self.assertRaisesRegex(ReportError, "symbolic link"):
+                build_report(FIXTURES, "RG35XX H", "muOS 2606.0_ANDROMEDA", "abcdef0123456789", alias / package.name)
+
     def test_rejects_invalid_commit(self):
         with self.assertRaises(ReportError): build_report(FIXTURES,"RG35XX H","muOS","not-a-commit")
 if __name__=="__main__": unittest.main()
