@@ -1,7 +1,11 @@
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from tools.validate_hardware_evidence import validate_report
 
@@ -46,7 +50,6 @@ class HardwareEvidenceTests(unittest.TestCase):
             data["evidence"] = ["boot.log"]
             path = self._write(root, data)
             self.assertEqual(validate_report(path), [])
-
 
     def test_rejects_overall_pass_with_failed_or_blocked_test(self):
         for test_result in ("failed", "blocked"):
