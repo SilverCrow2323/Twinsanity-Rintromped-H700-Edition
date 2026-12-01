@@ -76,7 +76,7 @@ class HardwareEvidenceTests(unittest.TestCase):
             data = self._base()
             data["tested_at_utc"] = "2026-12-01T11:00:00+01:00"
             path = self._write(Path(tmp), data)
-            self.assertTrue(any("not UTC" in error for error in validate_report(path)))
+            self.assertTrue(any("must be UTC" in error for error in validate_report(path)))
 
     def test_rejects_physical_pass_without_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
