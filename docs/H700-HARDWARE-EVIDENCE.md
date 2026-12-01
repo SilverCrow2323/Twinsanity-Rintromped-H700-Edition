@@ -43,3 +43,11 @@ Keep each result separate; do not convert an untested item to passed because ano
 - Frame pacing, memory headroom and thermal/performance observation.
 
 No report should include ROMs, disc images, saves, copyrighted game assets, credentials or private device identifiers. A physical test report records the environment and observed behavior, not game data.
+
+
+## 2026-12-01 — evidence report consistency
+
+- A report marked passed cannot contain failed or blocked test rows.
+- A failed report must include at least one failed test; a blocked report must include at least one blocked test.
+- The tested_at_utc field must use a zero UTC offset, not merely any ISO-8601 offset.
+- These checks validate report integrity only. They do not create or imply physical H700 evidence.
