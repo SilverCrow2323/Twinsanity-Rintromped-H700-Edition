@@ -114,6 +114,21 @@ class HardwareEvidenceTests(unittest.TestCase):
             path = self._write(root, data)
             self.assertTrue(any("symlink" in error for error in validate_report(path)))
 
+    def test_rejects_report_path_with_symlink_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real_dir = root / "real"
+            real_dir.mkdir()
+            data = self._base()
+            self._write(real_dir, data)
+            alias = root / "alias"
+            try:
+                alias.symlink_to(real_dir, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are not supported on this runner")
+            errors = validate_report(alias / "report.json")
+            self.assertTrue(any("report path must not contain symlink components" in error for error in errors))
+
 
 if __name__ == "__main__":
     unittest.main()
