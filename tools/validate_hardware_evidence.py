@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 
 
@@ -55,10 +55,13 @@ def validate_report(report_path: Path) -> list[str]:
             parsed = datetime.fromisoformat(tested_at.replace("Z", "+00:00"))
             if parsed.tzinfo is None:
                 raise ValueError("timezone missing")
+            if parsed.utcoffset() != timedelta(0):
+                raise ValueError("timestamp is not UTC")
         except ValueError:
             errors.append("tested_at_utc must include a UTC offset or Z suffix")
 
     tests = data.get("tests")
+    test_results = []
     if not isinstance(tests, list) or not tests:
         errors.append("tests must be a non-empty array")
     else:
@@ -74,8 +77,18 @@ def validate_report(report_path: Path) -> list[str]:
                 errors.append(f"tests[{index}].id is duplicated: {test_id}")
             else:
                 seen.add(test_id)
-            if item.get("result") not in RESULTS:
+            item_result = item.get("result")
+            if item_result not in RESULTS:
                 errors.append(f"tests[{index}].result must be passed, failed or blocked")
+            else:
+                test_results.append(item_result)
+
+    if result == "passed" and any(item != "passed" for item in test_results):
+        errors.append("overall passed result cannot contain failed or blocked tests")
+    elif result == "failed" and "failed" not in test_results:
+        errors.append("overall failed result requires at least one failed test")
+    elif result == "blocked" and "blocked" not in test_results:
+        errors.append("overall blocked result requires at least one blocked test")
 
     evidence = data.get("evidence", [])
     if not isinstance(evidence, list):
