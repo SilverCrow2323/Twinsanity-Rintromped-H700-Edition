@@ -35,3 +35,7 @@ The asset scanner must reject disc images, PS2 executables, game archives, textu
 
 ## Verified baseline
 The repository contains extensive engine tests, desktop/Vita packaging, a Linux AArch64 archive and H700 diagnostic preflight executables. The H700 porting plan explicitly states that no physical H700 validation is recorded yet.
+
+## Hardware evidence workflow
+
+The H700 qualification contract is enforced by `tools/validate_hardware_evidence.py` and the `hardware-evidence` CI workflow. Automated host reports and physical-device reports are different classes. A host/QEMU result cannot populate a physical pass; a physical pass requires exact model, firmware/build, full commit SHA, UTC timestamp and confined evidence files. See [H700 hardware evidence](H700-HARDWARE-EVIDENCE.md).
