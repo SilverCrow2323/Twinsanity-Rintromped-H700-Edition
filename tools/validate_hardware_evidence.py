@@ -57,8 +57,11 @@ def validate_report(report_path: Path) -> list[str]:
                 raise ValueError("timezone missing")
             if parsed.utcoffset() != timedelta(0):
                 raise ValueError("timestamp is not UTC")
-        except ValueError:
-            errors.append("tested_at_utc must include a UTC offset or Z suffix")
+        except ValueError as exc:
+            if str(exc) == "timestamp is not UTC":
+                errors.append("tested_at_utc must be UTC (use Z or a +00:00 offset)")
+            else:
+                errors.append("tested_at_utc must include a valid UTC offset or Z suffix")
 
     tests = data.get("tests")
     test_results = []
