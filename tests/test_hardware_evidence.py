@@ -1,0 +1,88 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.validate_hardware_evidence import validate_report
+
+
+class HardwareEvidenceTests(unittest.TestCase):
+    def _base(self, test_class="automated_host", result="passed"):
+        data = {
+            "schema_version": 1,
+            "test_class": test_class,
+            "target": "H700 preflight",
+            "commit": "a" * 40,
+            "tested_at_utc": "2026-12-01T10:00:00Z",
+            "result": result,
+            "tests": [{"id": "boot-preflight", "result": result}],
+            "evidence": [],
+        }
+        if test_class == "automated_host":
+            data["runner"] = "ubuntu-latest"
+        else:
+            data.update({
+                "device_model": "Anbernic RG35XX H",
+                "firmware": "muOS Andromeda (record exact build)",
+                "os_build": "record exact image/build identifier",
+            })
+        return data
+
+    def _write(self, root, data):
+        path = root / "report.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    def test_accepts_host_report_without_device_claims(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(Path(tmp), self._base())
+            self.assertEqual(validate_report(path), [])
+
+    def test_accepts_physical_report_with_existing_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "boot.log").write_text("captured boot output", encoding="utf-8")
+            data = self._base("physical_device")
+            data["evidence"] = ["boot.log"]
+            path = self._write(root, data)
+            self.assertEqual(validate_report(path), [])
+
+    def test_rejects_physical_pass_without_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(Path(tmp), self._base("physical_device"))
+            self.assertTrue(any("requires evidence files" in error for error in validate_report(path)))
+
+    def test_rejects_host_report_that_claims_a_device(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._base()
+            data["device_model"] = "RG35XX H"
+            path = self._write(Path(tmp), data)
+            self.assertTrue(any("must not claim physical-device identity" in error for error in validate_report(path)))
+
+    def test_rejects_traversal_and_missing_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._base("physical_device")
+            data["evidence"] = ["../outside.log", "missing.log"]
+            path = self._write(Path(tmp), data)
+            errors = validate_report(path)
+            self.assertTrue(any("escapes" in error for error in errors))
+            self.assertTrue(any("missing or not a regular file" in error for error in errors))
+
+    def test_rejects_symlinked_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "owned.log"
+            target.write_text("keep", encoding="utf-8")
+            alias = root / "evidence.log"
+            try:
+                alias.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are not supported on this runner")
+            data = self._base("physical_device")
+            data["evidence"] = ["evidence.log"]
+            path = self._write(root, data)
+            self.assertTrue(any("symlink" in error for error in validate_report(path)))
+
+
+if __name__ == "__main__":
+    unittest.main()
