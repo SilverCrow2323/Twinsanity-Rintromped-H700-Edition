@@ -47,6 +47,34 @@ class HardwareEvidenceTests(unittest.TestCase):
             path = self._write(root, data)
             self.assertEqual(validate_report(path), [])
 
+
+    def test_rejects_overall_pass_with_failed_or_blocked_test(self):
+        for test_result in ("failed", "blocked"):
+            with self.subTest(test_result=test_result), tempfile.TemporaryDirectory() as tmp:
+                data = self._base()
+                data["tests"][0]["result"] = test_result
+                path = self._write(Path(tmp), data)
+                self.assertTrue(any("overall passed result" in error for error in validate_report(path)))
+
+    def test_failed_and_blocked_reports_need_matching_test_outcomes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._base(result="failed")
+            data["tests"][0]["result"] = "passed"
+            path = self._write(Path(tmp), data)
+            self.assertTrue(any("requires at least one failed test" in error for error in validate_report(path)))
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._base(result="blocked")
+            data["tests"][0]["result"] = "passed"
+            path = self._write(Path(tmp), data)
+            self.assertTrue(any("requires at least one blocked test" in error for error in validate_report(path)))
+
+    def test_rejects_non_utc_timestamp_offset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._base()
+            data["tested_at_utc"] = "2026-12-01T11:00:00+01:00"
+            path = self._write(Path(tmp), data)
+            self.assertTrue(any("not UTC" in error for error in validate_report(path)))
+
     def test_rejects_physical_pass_without_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self._write(Path(tmp), self._base("physical_device"))
