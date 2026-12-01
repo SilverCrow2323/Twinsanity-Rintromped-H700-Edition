@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Validate a Twinsanity host or physical-device evidence report without conflating them."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from datetime import datetime
+from pathlib import Path, PurePosixPath
+
+
+RESULTS = {"passed", "failed", "blocked"}
+TEST_CLASSES = {"automated_host", "physical_device"}
+COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _has_symlink_component(path: Path) -> bool:
+    absolute = path.absolute()
+    return any(part.is_symlink() for part in reversed((absolute, *absolute.parents)))
+
+
+def _non_empty_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip()) and value == value.strip()
+
+
+def validate_report(report_path: Path) -> list[str]:
+    errors: list[str] = []
+    if _has_symlink_component(report_path):
+        return ["report path must not contain symlink components"]
+    try:
+        data = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        return [f"cannot read evidence report: {exc}"]
+    if not isinstance(data, dict):
+        return ["report root must be an object"]
+
+    if data.get("schema_version") != 1:
+        errors.append("schema_version must be 1")
+    test_class = data.get("test_class")
+    if test_class not in TEST_CLASSES:
+        errors.append("test_class must be automated_host or physical_device")
+    result = data.get("result")
+    if result not in RESULTS:
+        errors.append("result must be passed, failed or blocked")
+    if not _non_empty_text(data.get("target")):
+        errors.append("target must be a non-empty string")
+    commit = data.get("commit")
+    if not isinstance(commit, str) or not COMMIT_RE.fullmatch(commit):
+        errors.append("commit must be a full 40-character lowercase Git SHA")
+    tested_at = data.get("tested_at_utc")
+    if not _non_empty_text(tested_at):
+        errors.append("tested_at_utc must be an ISO-8601 timestamp")
+    else:
+        try:
+            parsed = datetime.fromisoformat(tested_at.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                raise ValueError("timezone missing")
+        except ValueError:
+            errors.append("tested_at_utc must include a UTC offset or Z suffix")
+
+    tests = data.get("tests")
+    if not isinstance(tests, list) or not tests:
+        errors.append("tests must be a non-empty array")
+    else:
+        seen = set()
+        for index, item in enumerate(tests):
+            if not isinstance(item, dict):
+                errors.append(f"tests[{index}] must be an object")
+                continue
+            test_id = item.get("id")
+            if not _non_empty_text(test_id):
+                errors.append(f"tests[{index}].id must be a non-empty string")
+            elif test_id in seen:
+                errors.append(f"tests[{index}].id is duplicated: {test_id}")
+            else:
+                seen.add(test_id)
+            if item.get("result") not in RESULTS:
+                errors.append(f"tests[{index}].result must be passed, failed or blocked")
+
+    evidence = data.get("evidence", [])
+    if not isinstance(evidence, list):
+        errors.append("evidence must be an array")
+        evidence = []
+    if test_class == "automated_host":
+        if not _non_empty_text(data.get("runner")):
+            errors.append("automated_host reports must identify the runner")
+        if data.get("device_model") or data.get("firmware") or data.get("os_build"):
+            errors.append("automated_host reports must not claim physical-device identity")
+    elif test_class == "physical_device":
+        for field in ("device_model", "firmware", "os_build"):
+            if not _non_empty_text(data.get(field)):
+                errors.append(f"physical_device reports must identify {field}")
+        if result == "passed" and not evidence:
+            errors.append("a passed physical_device report requires evidence files")
+
+    root = report_path.parent.absolute()
+    for index, relative in enumerate(evidence):
+        if not isinstance(relative, str) or not relative or "\\" in relative:
+            errors.append(f"evidence[{index}] must be a safe relative path")
+            continue
+        rel = PurePosixPath(relative)
+        if rel.is_absolute() or any(part in {"", ".", ".."} for part in relative.split("/")):
+            errors.append(f"evidence[{index}] escapes or ambiguously names the report directory")
+            continue
+        candidate = root.joinpath(*rel.parts)
+        if _has_symlink_component(candidate):
+            errors.append(f"evidence[{index}] must not traverse symlink components")
+            continue
+        if not candidate.is_file():
+            errors.append(f"evidence[{index}] is missing or not a regular file")
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path, help="JSON evidence report")
+    args = parser.parse_args(argv)
+    errors = validate_report(args.report)
+    if errors:
+        for error in errors:
+            print(f"ERROR: {error}")
+        return 1
+    print(f"OK: {args.report}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
