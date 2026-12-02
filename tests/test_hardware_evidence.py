@@ -74,6 +74,31 @@ class HardwareEvidenceTests(unittest.TestCase):
             path = self._write(Path(tmp), data)
             self.assertTrue(any("requires at least one blocked test" in error for error in validate_report(path)))
 
+    def test_rejects_boolean_schema_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._base()
+            data["schema_version"] = True
+            path = self._write(Path(tmp), data)
+            self.assertTrue(any("schema_version must be 1" in error for error in validate_report(path)))
+
+    def test_rejects_non_string_enum_values_without_crashing(self):
+        cases = (
+            ("test_class", []),
+            ("result", {}),
+        )
+        for field, value in cases:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
+                data = self._base()
+                data[field] = value
+                path = self._write(Path(tmp), data)
+                errors = validate_report(path)
+                self.assertTrue(any(field in error for error in errors))
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._base()
+            data["tests"][0]["result"] = []
+            path = self._write(Path(tmp), data)
+            self.assertTrue(any("tests[0].result" in error for error in validate_report(path)))
+
     def test_rejects_non_utc_timestamp_offset(self):
         with tempfile.TemporaryDirectory() as tmp:
             data = self._base()
