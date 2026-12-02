@@ -1,0 +1,40 @@
+name: Hardware evidence contract
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/validate_hardware_evidence.py"
+      - "tests/test_hardware_evidence.py"
+      - "hardware-evidence/**"
+      - ".github/workflows/hardware-evidence.yml"
+  pull_request:
+    paths:
+      - "tools/validate_hardware_evidence.py"
+      - "tests/test_hardware_evidence.py"
+      - "hardware-evidence/**"
+      - ".github/workflows/hardware-evidence.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evidence-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test host/device evidence separation and path confinement
+        run: python tests/test_hardware_evidence.py
+      - name: Validate committed evidence reports when present
+        shell: bash
+        run: |
+          if [ -d hardware-evidence ]; then
+            find hardware-evidence -type f -name '*.json' -print0 |
+              while IFS= read -r -d '' report; do
+                python tools/validate_hardware_evidence.py "$report"
+              done
+          fi

@@ -111,12 +111,28 @@ function Move-Folder([string]$from, [string]$to) {
     }
 }
 
+function Remove-Tree([string]$path) {
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    for ($attempt = 1; $attempt -le 15; $attempt++) {
+        try {
+            Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop
+            if (-not (Test-Path -LiteralPath $path)) { return }
+            throw "path still exists after recursive removal"
+        } catch {
+            if ($attempt -ge 15) {
+                throw "fetch_toolchain.ps1: could not remove temporary tree $path ($($_.Exception.Message))"
+            }
+            Start-Sleep -Seconds 1
+        }
+    }
+}
+
 function Extract-Tgz([string]$name, [string]$dirName, [string]$probe) {
     $dir = Join-Path $Dest $dirName
     if (-not $Force -and (Test-Path (Join-Path $dir $probe))) { return }
     $tmp = "$dir.tmp"
-    if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
-    if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+    if (Test-Path $dir) { Remove-Tree $dir }
+    if (Test-Path $tmp) { Remove-Tree $tmp }
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     Write-Host "fetch_toolchain: extracting $name -> $dirName\"
     # bsdtar: the archive's single top-level directory is stripped (as the bash fetcher's --strip-components=1)
@@ -133,7 +149,7 @@ $libclangDir = Join-Path $Dest "libclang"
 $libclangProbe = Join-Path $libclangDir "libclang-$LibclangVersion.data\platlib\clang\cindex.py"
 if ($Force -or -not (Test-Path $libclangProbe)) {
     $tmp = "$libclangDir.tmp"
-    if (Test-Path $libclangDir) { Remove-Item -Recurse -Force $libclangDir }
+    if (Test-Path $libclangDir) { Remove-Tree $libclangDir }
     if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
     Write-Host "fetch_toolchain: extracting $LibclangWhl -> libclang\"
     # a wheel is a zip; Expand-Archive wants the .zip extension
@@ -154,7 +170,7 @@ if ($Force -or -not (Test-Path $libcrypto)) {
     & $tar -xf (Join-Path $Dest $MinGitZip) -C $tmp $LibcryptoMember
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $tmp $LibcryptoMember))) { throw "fetch_toolchain.ps1: $MinGitZip did not contain $LibcryptoMember" }
     Move-Item -Force (Join-Path $tmp $LibcryptoMember) $libcrypto
-    Remove-Item -Recurse -Force $tmp
+    Remove-Tree $tmp
 }
 
 # Every tool must start here: a native program's failure does not stop PowerShell, so the exit codes are checked
