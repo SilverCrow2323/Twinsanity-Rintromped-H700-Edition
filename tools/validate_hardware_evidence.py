@@ -14,6 +14,17 @@ RESULTS = {"passed", "failed", "blocked"}
 TEST_CLASSES = {"automated_host", "physical_device"}
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 MAX_REPORT_BYTES = 256 * 1024
+MAX_EVIDENCE_FILES = 128
+MAX_EVIDENCE_PATH_BYTES = 240
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
 
 
 def _has_symlink_component(path: Path) -> bool:
@@ -45,8 +56,8 @@ def validate_report(report_path: Path) -> list[str]:
     if len(payload) > MAX_REPORT_BYTES:
         return [f"evidence report exceeds {MAX_REPORT_BYTES}-byte limit"]
     try:
-        data = json.loads(payload.decode("utf-8"))
-    except (UnicodeError, json.JSONDecodeError) as exc:
+        data = json.loads(payload.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeError, ValueError) as exc:
         return [f"cannot decode evidence report: {exc}"]
     if not isinstance(data, dict):
         return ["report root must be an object"]
@@ -114,6 +125,8 @@ def validate_report(report_path: Path) -> list[str]:
     if not isinstance(evidence, list):
         errors.append("evidence must be an array")
         evidence = []
+    elif len(evidence) > MAX_EVIDENCE_FILES:
+        errors.append(f"evidence exceeds {MAX_EVIDENCE_FILES} files")
     if test_class == "automated_host":
         if not _non_empty_text(data.get("runner")):
             errors.append("automated_host reports must identify the runner")
@@ -130,6 +143,14 @@ def validate_report(report_path: Path) -> list[str]:
     for index, relative in enumerate(evidence):
         if not isinstance(relative, str) or not relative or "\\" in relative:
             errors.append(f"evidence[{index}] must be a safe relative path")
+            continue
+        try:
+            path_bytes = len(relative.encode("utf-8"))
+        except UnicodeEncodeError:
+            errors.append(f"evidence[{index}] must be valid UTF-8")
+            continue
+        if path_bytes > MAX_EVIDENCE_PATH_BYTES:
+            errors.append(f"evidence[{index}] exceeds the {MAX_EVIDENCE_PATH_BYTES}-byte path limit")
             continue
         rel = PurePosixPath(relative)
         if rel.is_absolute() or any(part in {"", ".", ".."} for part in relative.split("/")):
