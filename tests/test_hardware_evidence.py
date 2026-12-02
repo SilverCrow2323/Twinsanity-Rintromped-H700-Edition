@@ -175,8 +175,6 @@ class HardwareEvidenceTests(unittest.TestCase):
             self.assertTrue(any("must be a regular file" in error for error in errors))
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
     def test_rejects_duplicate_json_keys_at_root_and_nested_levels(self):
@@ -205,3 +203,7 @@ if __name__ == "__main__":
             data["evidence"] = ["missing-%03d.log" % index for index in range(evidence_module.MAX_EVIDENCE_FILES + 1)]
             path = self._write(root, data)
             self.assertTrue(any("exceeds 128 files" in error for error in validate_report(path)))
+
+
+if __name__ == "__main__":
+    unittest.main()
