@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import stat
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 
@@ -12,6 +13,7 @@ from pathlib import Path, PurePosixPath
 RESULTS = {"passed", "failed", "blocked"}
 TEST_CLASSES = {"automated_host", "physical_device"}
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+MAX_REPORT_BYTES = 256 * 1024
 
 
 def _has_symlink_component(path: Path) -> bool:
@@ -28,9 +30,24 @@ def validate_report(report_path: Path) -> list[str]:
     if _has_symlink_component(report_path):
         return ["report path must not contain symlink components"]
     try:
-        data = json.loads(report_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        report_stat = report_path.lstat()
+    except OSError as exc:
+        return [f"cannot inspect evidence report: {exc}"]
+    if not stat.S_ISREG(report_stat.st_mode):
+        return ["evidence report must be a regular file"]
+    if report_stat.st_size > MAX_REPORT_BYTES:
+        return [f"evidence report exceeds {MAX_REPORT_BYTES}-byte limit"]
+    try:
+        with report_path.open("rb") as stream:
+            payload = stream.read(MAX_REPORT_BYTES + 1)
+    except OSError as exc:
         return [f"cannot read evidence report: {exc}"]
+    if len(payload) > MAX_REPORT_BYTES:
+        return [f"evidence report exceeds {MAX_REPORT_BYTES}-byte limit"]
+    try:
+        data = json.loads(payload.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        return [f"cannot decode evidence report: {exc}"]
     if not isinstance(data, dict):
         return ["report root must be an object"]
 
