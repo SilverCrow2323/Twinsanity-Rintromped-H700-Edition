@@ -1,5 +1,7 @@
 import json
+import os
 import sys
+import unittest.mock
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from tools.validate_hardware_evidence import validate_report
+import tools.validate_hardware_evidence as evidence_module
 
 
 class HardwareEvidenceTests(unittest.TestCase):
@@ -128,6 +131,23 @@ class HardwareEvidenceTests(unittest.TestCase):
                 self.skipTest("directory symlinks are not supported on this runner")
             errors = validate_report(alias / "report.json")
             self.assertTrue(any("report path must not contain symlink components" in error for error in errors))
+
+
+    def test_rejects_oversized_evidence_report_before_json_parsing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.json"
+            path.write_bytes(b'{"data":"' + b"x" * 64 + b'"}')
+            with unittest.mock.patch.object(evidence_module, "MAX_REPORT_BYTES", 32):
+                errors = validate_report(path)
+            self.assertTrue(any("exceeds 32-byte limit" in error for error in errors))
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO test requires POSIX")
+    def test_rejects_non_regular_evidence_report_without_reading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.json"
+            os.mkfifo(path)
+            errors = validate_report(path)
+            self.assertTrue(any("must be a regular file" in error for error in errors))
 
 
 if __name__ == "__main__":
