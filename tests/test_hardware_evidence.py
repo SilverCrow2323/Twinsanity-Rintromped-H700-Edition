@@ -177,3 +177,31 @@ class HardwareEvidenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_rejects_duplicate_json_keys_at_root_and_nested_levels(self):
+        for payload in (
+            '{"schema_version": 1, "schema_version": 1}',
+            '{"schema_version": 1, "tests": [{"id": "boot", "id": "other", "result": "passed"}]}',
+        ):
+            with self.subTest(payload=payload), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "report.json"
+                path.write_text(payload, encoding="utf-8")
+                errors = validate_report(path)
+                self.assertTrue(any("duplicate JSON object key" in error for error in errors))
+
+    def test_bounds_evidence_count_and_utf8_path_length(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = self._base("physical_device", result="blocked")
+            data["tests"][0]["result"] = "blocked"
+            data["evidence"] = ["x" * 241]
+            path = self._write(root, data)
+            self.assertTrue(any("240-byte path limit" in error for error in validate_report(path)))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = self._base("physical_device", result="blocked")
+            data["tests"][0]["result"] = "blocked"
+            data["evidence"] = ["missing-%03d.log" % index for index in range(evidence_module.MAX_EVIDENCE_FILES + 1)]
+            path = self._write(root, data)
+            self.assertTrue(any("exceeds 128 files" in error for error in validate_report(path)))
