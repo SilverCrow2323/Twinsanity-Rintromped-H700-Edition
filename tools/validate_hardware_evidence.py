@@ -51,13 +51,13 @@ def validate_report(report_path: Path) -> list[str]:
     if not isinstance(data, dict):
         return ["report root must be an object"]
 
-    if data.get("schema_version") != 1:
+    if type(data.get("schema_version")) is not int or data.get("schema_version") != 1:
         errors.append("schema_version must be 1")
     test_class = data.get("test_class")
-    if test_class not in TEST_CLASSES:
+    if not isinstance(test_class, str) or test_class not in TEST_CLASSES:
         errors.append("test_class must be automated_host or physical_device")
     result = data.get("result")
-    if result not in RESULTS:
+    if not isinstance(result, str) or result not in RESULTS:
         errors.append("result must be passed, failed or blocked")
     if not _non_empty_text(data.get("target")):
         errors.append("target must be a non-empty string")
@@ -98,7 +98,7 @@ def validate_report(report_path: Path) -> list[str]:
             else:
                 seen.add(test_id)
             item_result = item.get("result")
-            if item_result not in RESULTS:
+            if not isinstance(item_result, str) or item_result not in RESULTS:
                 errors.append(f"tests[{index}].result must be passed, failed or blocked")
             else:
                 test_results.append(item_result)
