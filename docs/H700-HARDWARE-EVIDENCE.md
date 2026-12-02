@@ -51,3 +51,11 @@ No report should include ROMs, disc images, saves, copyrighted game assets, cred
 - A failed report must include at least one failed test; a blocked report must include at least one blocked test.
 - The tested_at_utc field must use a zero UTC offset, not merely any ISO-8601 offset.
 - These checks validate report integrity only. They do not create or imply physical H700 evidence.
+
+
+## 2026-12-02 — bounded and unambiguous evidence reports
+
+- [x] Reject duplicate JSON object keys at every nesting level before interpreting a host or physical-device evidence report.
+- [x] Limit evidence attachments to 128 and each relative evidence path to 240 UTF-8 bytes.
+- [x] Add regressions for root/nested duplicate keys, evidence-count overflow and overlong evidence paths.
+- [ ] Complete the macOS ARM64 workflow and collect genuine RG35XX H evidence; these host checks do not qualify physical hardware.
